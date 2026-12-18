@@ -165,3 +165,25 @@ Perguntas que um entrevistador provavelmente faria sobre este projeto, com os po
 
 **6. Como a documentação chega a quem não roda o projeto?**
 - CI gera `dbt docs generate --static` sobre a amostra e publica no GitHub Pages a cada merge na `main`.
+
+## Fase 6 — Orquestração
+
+**1. Por que Dagster e não Airflow?**
+- Dagster é orientado a assets (tabelas), o que casa com dbt: cada modelo vira um asset e cada teste um check, com linhagem nativa.
+- Roda localmente com `pip`/`uv`, sem Docker. Airflow (com Cosmos para dbt) é mais comum no mercado e eu saberia usar, mas é mais pesado para um projeto que precisa ser clonável.
+
+**2. Como a ingestão se conecta ao dbt no grafo?**
+- O asset de ingestão usa a mesma chave da source do dbt (`get_asset_key_for_source`). O Dagster entende que todos os modelos que leem a source dependem dele.
+
+**3. Como você trata dados republicados pela origem?**
+- A cada execução, reprocessa os 2 últimos meses com `--force`; no dbt, o fato incremental tem janela de 35 dias. As duas janelas se cobrem.
+
+**4. Por que agendamento semanal?**
+- A ANP atualiza os arquivos do mês ao longo do mês. Diário desperdiçaria execuções; mensal deixaria o dado defasado. A freshness da source (45/75 dias) alerta se algo parar.
+
+**5. Como você sabe se uma execução deu certo além de "o job ficou verde"?**
+- Testes do dbt como asset checks por tabela; freshness da source; o WARN conhecido aparece como aviso, não como falha.
+- Em produção: alerta em falha de run e em check com erro (Slack/e-mail), e monitoramento do tempo de execução.
+
+**6. Como isso iria para produção?**
+- Dagster+ (ou daemon em servidor) para o schedule; DuckDB trocado por warehouse (perfil novo no dbt) ou DuckDB/MotherDuck; lake em object storage (S3/GCS) no lugar de `data/lake`.

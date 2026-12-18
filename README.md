@@ -71,6 +71,15 @@ metric_time__month   produto__produto_nome   preco_medio   variacao_preco_medio_
 2026-11-01           Gasolina comum              6.49963                    -0.00573616
 ```
 
+## Orquestração
+
+[Dagster](orchestration/lakehouse_orchestration/definitions.py) com `dagster-dbt`: a ingestão é um asset ligado à source do dbt, cada modelo é um asset e cada teste um *asset check*. O job `pipeline_completo` roda toda segunda às 6h e reprocessa os 2 últimos meses (a ANP republica o mês corrente).
+
+```bash
+uv run dagster dev                                  # UI em http://localhost:3000 (grafo, execuções, checks)
+uv run dagster job execute -m lakehouse_orchestration.definitions -j pipeline_completo
+```
+
 ## Como executar
 
 Requer [uv](https://docs.astral.sh/uv/). Comandos a partir da raiz do repositório:
@@ -109,6 +118,7 @@ Para desenvolver: `uv run pre-commit install`.
 
 ```
 ingestion/anp_ingest/   catálogo, download e conversão para bronze (Python + DuckDB)
+orchestration/          definições do Dagster (assets, job, schedule)
 transform/              projeto dbt
   models/staging/anp/   sources, modelo de staging e testes
   models/intermediate/  regras de negócio (resolução de conflitos)
@@ -131,7 +141,7 @@ docs/perguntas-de-entrevista.md
 - [x] **Fase 3 — SCD2:** histórico de postos reconstruído com gaps-and-islands + snapshot do dbt; de-para de rótulos de bandeira
 - [x] **Fase 4 — Qualidade e CI:** unit tests do dbt, contratos de modelo, source freshness, SQLFluff, Ruff, pre-commit, CI com slim CI
 - [x] **Fase 5 — Documentação e camada semântica:** dbt docs no GitHub Pages, métricas com MetricFlow (ratio e derived com offset), time spine, exposure
-- [ ] **Fase 6 — Orquestração:** agendamento da ingestão e do dbt, observabilidade
+- [x] **Fase 6 — Orquestração:** Dagster com assets dbt, testes como asset checks, schedule semanal, validação no CI
 
 ## Dados
 
