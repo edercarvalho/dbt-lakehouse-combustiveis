@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: mart_precos_mensais_uf
+    description: >
+      Preço médio, mediano, mínimo e máximo por mês, UF e produto, com quantidade de postos
+      e variação percentual sobre o mês anterior. Tabela pensada para consumo direto em BI.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [mes, uf, produto_nome]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "preco_minimo <= preco_mediano and preco_mediano <= preco_maximo"
+    columns:
+      - name: mes
+        description: Primeiro dia do mês de referência.
+        data_tests: [not_null]
+      - name: qtd_postos
+        description: Postos distintos com pelo menos uma coleta no mês.
+      - name: variacao_pct_mes_anterior
+        description: Variação percentual do preço médio sobre o mês anterior (nulo no primeiro mês da série).

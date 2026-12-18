@@ -1,0 +1,19 @@
+version: 2
+
+seeds:
+  - name: produtos
+    description: De-para dos nomes de produto publicados pela ANP para nomes de negócio e família de combustível.
+    columns:
+      - name: produto_anp
+        data_tests: [unique, not_null]
+      - name: combustivel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [gasolina, etanol, diesel, gnv]
+
+  - name: unidades_federativas
+    description: As 27 unidades federativas com nome e região (IBGE).
+    columns:
+      - name: uf
+        data_tests: [unique, not_null]
