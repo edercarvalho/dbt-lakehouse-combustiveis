@@ -1,0 +1,22 @@
+name: lakehouse_combustiveis
+version: "0.1.0"
+config-version: 2
+profile: lakehouse_combustiveis
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+analysis-paths: ["analyses"]
+target-path: target
+clean-targets: [target, dbt_packages]
+
+# A raiz do lake vem de LAKE_ROOT (padrão: data/lake, relativo à raiz do repositório),
+# lida em models/staging/anp/_anp__sources.yml.
+
+models:
+  lakehouse_combustiveis:
+    staging:
+      +materialized: view
+      +schema: staging
