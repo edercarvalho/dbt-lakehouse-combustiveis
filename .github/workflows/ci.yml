@@ -1,0 +1,84 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # O CI roda sobre uma amostra real e versionada da bronze (scripts/make_fixture.py),
+  # para não depender da disponibilidade do site da ANP.
+  LAKE_ROOT: tests/fixtures/lake
+  DUCKDB_PATH: data/warehouse/ci.duckdb
+  DBT_PROJECT_DIR: transform
+  DBT_PROFILES_DIR: transform
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run sqlfluff lint transform/models transform/analyses
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run pytest -q
+
+  dbt-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run dbt deps
+      - name: dbt build (carga inicial)
+        run: uv run dbt build
+      - name: dbt build (segunda execução, caminho incremental)
+        run: uv run dbt build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbt-artifacts
+          path: |
+            transform/target/manifest.json
+            transform/target/run_results.json
+
+  # Slim CI: em PRs, compara com o manifest da branch base e constrói só o que mudou
+  # (state:modified+), junto com os ancestrais necessários, já que o banco do CI começa vazio.
+  dbt-slim:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: manifest da branch base
+        run: |
+          uv run dbt deps --project-dir base/transform
+          uv run dbt parse --project-dir base/transform --profiles-dir base/transform --target-path base-state
+      - run: uv run dbt deps
+      - name: dbt build só do que mudou
+        run: uv run dbt build --select "+state:modified+" --state base/transform/base-state
