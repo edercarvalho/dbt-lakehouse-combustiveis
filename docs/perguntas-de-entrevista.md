@@ -80,3 +80,34 @@ Perguntas que um entrevistador provavelmente faria sobre este projeto, com os po
 **8. Por que usar seeds aqui? Quando não usar?**
 - Dados de referência pequenos, estáveis e decididos pelo negócio (de-para de produtos, UFs): versionados e revisados por PR.
 - Não usar para dados grandes ou que mudam com frequência; isso é source.
+
+## Fase 3 — SCD tipo 2
+
+**1. Qual a diferença entre SCD tipo 1 e tipo 2? Onde cada um aparece aqui?**
+- Tipo 1 sobrescreve (só estado atual): `dim_postos`.
+- Tipo 2 guarda versões com intervalo de validade: `dim_postos_historico` e `snap_postos`.
+
+**2. Por que não usar só o snapshot do dbt?**
+- Snapshot compara o estado a cada execução; só enxerga mudanças dali para frente.
+- Com histórico datado já disponível, dá para reconstruir o passado com gaps-and-islands. Snapshot fica para capturar o futuro.
+
+**3. Explique gaps-and-islands.**
+- Ordena as observações por data; `lag()` compara cada uma com a anterior; onde mudou, marca 1.
+- Soma acumulada dessas marcas = identificador da "ilha" (versão). Agrupa por ilha para pegar início e fim.
+
+**4. Como você testa um SCD2?**
+- `dbt_utils.mutually_exclusive_ranges` por posto: intervalos não se sobrepõem e não têm buracos.
+- Exatamente uma versão atual por posto (`unique` com `where: versao_atual`).
+- Chave da versão única (hash de CNPJ + número da versão).
+
+**5. Por que intervalo semiaberto e 9999-12-31 na versão atual?**
+- `[valido_de, valido_ate)` evita que uma data caia em duas versões; o join fica `data >= valido_de and data < valido_ate`.
+- Data-sentinela em vez de nulo simplifica o join (sem `coalesce`) e o teste de intervalos.
+
+**6. Que problema de dados o SCD2 revelou?**
+- As "trocas" mais comuns eram a ANP renomeando rótulos (VIBRA ENERGIA → VIBRA, ALESAT → ALE): o rótulo antigo some e o novo surge no dia útil seguinte, com 94% e 74% dos mesmos CNPJs.
+- Padronizei via seed só os casos comprovados; trocas incertas (TOTALENERGIES → NEXTA) ficaram como reais. Postos com troca: 3.515 → 1.719.
+
+**7. Snapshot `check` ou `timestamp`?**
+- `timestamp` precisa de uma coluna confiável de atualização na origem; aqui não existe.
+- `check` compara as colunas escolhidas; mais caro, mas correto para este caso.
