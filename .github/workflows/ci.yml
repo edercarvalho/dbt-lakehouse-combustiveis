@@ -79,6 +79,7 @@ jobs:
         run: |
           uv run dbt deps --project-dir base/transform
           uv run dbt parse --project-dir base/transform --profiles-dir base/transform --target-path base-state
+          test -f base/transform/base-state/manifest.json
       - run: uv run dbt deps
       - name: dbt build só do que mudou
-        run: uv run dbt build --select "+state:modified+" --state base/transform/base-state
+        run: uv run dbt build --select "+state:modified+" --state "${{ github.workspace }}/base/transform/base-state"
