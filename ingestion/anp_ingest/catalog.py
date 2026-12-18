@@ -10,6 +10,7 @@ A ANP não mantém um padrão de nomes estável. Exemplos reais da mesma série:
 
 Por isso o catálogo é montado a partir dos links da página, e não de uma URL fixa.
 """
+
 from __future__ import annotations
 
 import logging
@@ -88,7 +89,8 @@ def filter_catalog(
     files: list[SourceFile], datasets: set[str], since: str, until: str | None = None
 ) -> list[SourceFile]:
     return [
-        f for f in files
+        f
+        for f in files
         if f.dataset in datasets and f.period >= since and (until is None or f.period <= until)
     ]
 

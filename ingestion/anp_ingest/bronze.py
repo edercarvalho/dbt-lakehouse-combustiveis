@@ -6,6 +6,7 @@ Regras da camada bronze:
 - colunas técnicas de linhagem (_source_url, _source_file, _ingested_at);
 - schema validado contra o contrato esperado: mudança na origem quebra aqui, não lá na frente.
 """
+
 from __future__ import annotations
 
 import re
@@ -61,8 +62,14 @@ def _sql_str(value: str) -> str:
 
 def bronze_path(lake_root: Path, sf: SourceFile) -> Path:
     return (
-        lake_root / "bronze" / "anp" / TABLE
-        / f"dataset={sf.dataset}" / f"ano={sf.year}" / f"mes={sf.month:02d}" / "part-0.parquet"
+        lake_root
+        / "bronze"
+        / "anp"
+        / TABLE
+        / f"dataset={sf.dataset}"
+        / f"ano={sf.year}"
+        / f"mes={sf.month:02d}"
+        / "part-0.parquet"
     )
 
 
