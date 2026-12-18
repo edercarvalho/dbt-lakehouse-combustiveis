@@ -1,0 +1,15 @@
+# Sem segredos: DuckDB é um arquivo local. Para um warehouse em nuvem,
+# credenciais viriam de variáveis de ambiente via env_var().
+lakehouse_combustiveis:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', 'data/warehouse/dev.duckdb') }}"
+      schema: dev
+      threads: 4
+    prod:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', 'data/warehouse/prod.duckdb') }}"
+      schema: main
+      threads: 4

@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: stg_anp__precos_revenda
+    description: >
+      Coletas de preço da ANP limpas e tipadas. Grão: uma linha por posto (CNPJ) × produto × data de coleta.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "length(cnpj_revenda) = 14"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "length(cep) = 8"
+          config:
+            severity: warn
+    columns:
+      - name: coleta_id
+        description: >
+          Chave substituta derivada do grão (cnpj_revenda, produto, data_coleta). A origem tem
+          conflitos raros (mesmo posto, produto e dia com preços diferentes) que são tolerados aqui
+          até um limite e resolvidos com regra explícita na camada intermediate. Ver ADR 0003.
+        data_tests:
+          - not_null
+          - unique:
+              config:
+                warn_if: ">0"
+                error_if: ">50"
+                store_failures: true
+      - name: cnpj_revenda
+        description: CNPJ do posto com 14 dígitos, sem pontuação.
+        data_tests: [not_null]
+      - name: regiao_sigla
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [N, NE, CO, SE, S]
+      - name: uf
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [AC, AL, AP, AM, BA, CE, DF, ES, GO, MA, MT, MS, MG, PA, PB, PR, PE, PI, RJ, RN, RS, RO, RR, SC, SP, SE, TO]
+      - name: produto
+        description: Produto como publicado pela ANP (padronização de nomes fica na camada intermediate).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [GASOLINA, GASOLINA ADITIVADA, ETANOL, DIESEL, DIESEL S10, GNV]
+      - name: unidade_medida
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [litro, m3]
+      - name: data_coleta
+        data_tests: [not_null]
+      - name: valor_venda
+        description: Preço de venda ao consumidor em R$ por unidade_medida.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+          - dbt_utils.accepted_range:
+              arguments:
+                max_value: 20
+              config:
+                severity: warn
+      - name: valor_compra
+        description: Preço de compra pelo posto. Vem vazio na série atual; mantido por fidelidade à origem.
+      - name: grupo_produto
+        description: Grupo de produto do arquivo de origem (gasolina-etanol, diesel-gnv).
+      - name: arquivo_origem
+        description: Arquivo da landing que originou a linha (linhagem).

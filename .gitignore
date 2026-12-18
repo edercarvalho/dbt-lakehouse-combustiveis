@@ -16,3 +16,4 @@ transform/logs/
 logs/
 
 .env
+transform/.user.yml
