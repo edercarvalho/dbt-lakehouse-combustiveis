@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: int_coletas__conflitos_resolvidos
+    description: >
+      Uma linha por coleta. Conflitos de preço da origem são resolvidos pela média e sinalizados
+      em tem_conflito_preco. Grão garantido pelo teste unique (agora sem tolerância).
+    columns:
+      - name: coleta_id
+        data_tests: [unique, not_null]
+      - name: tem_conflito_preco
+        description: Verdadeiro quando a origem trouxe mais de um preço para a mesma coleta.
+      - name: qtd_registros_origem
+        description: Quantos registros da origem foram consolidados nesta linha.

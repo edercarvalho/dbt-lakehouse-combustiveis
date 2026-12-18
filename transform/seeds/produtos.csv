@@ -1,0 +1,7 @@
+produto_anp,produto_nome,combustivel,unidade_medida
+GASOLINA,Gasolina comum,gasolina,litro
+GASOLINA ADITIVADA,Gasolina aditivada,gasolina,litro
+ETANOL,Etanol hidratado,etanol,litro
+DIESEL,Diesel,diesel,litro
+DIESEL S10,Diesel S10,diesel,litro
+GNV,Gás natural veicular,gnv,m3

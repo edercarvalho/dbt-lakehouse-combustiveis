@@ -1,0 +1,67 @@
+version: 2
+
+models:
+  - name: dim_postos
+    description: Postos de combustível (revendas), com os atributos da coleta mais recente (SCD tipo 1).
+    columns:
+      - name: posto_id
+        description: Chave substituta (hash do CNPJ).
+        data_tests: [unique, not_null]
+      - name: cnpj_revenda
+        data_tests: [unique, not_null]
+      - name: uf
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('unidades_federativas')
+                field: uf
+
+  - name: dim_produtos
+    description: Produtos pesquisados pela ANP, com nome de negócio e família de combustível.
+    columns:
+      - name: produto_id
+        data_tests: [unique, not_null]
+
+  - name: dim_datas
+    description: Calendário diário de 2023 até o fim do ano corrente.
+    columns:
+      - name: data
+        data_tests: [unique, not_null]
+
+  - name: fct_precos_coletas
+    description: >
+      Preço de venda por coleta (posto × produto × dia). Incremental com janela de
+      reprocessamento de 35 dias (var lookback_dias).
+    columns:
+      - name: coleta_id
+        data_tests: [unique, not_null]
+      - name: posto_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_postos')
+                field: posto_id
+      - name: produto_id
+        description: Nulo indicaria produto novo na origem sem de-para no seed `produtos`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_produtos')
+                field: produto_id
+      - name: data_coleta
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_datas')
+                field: data
+      - name: valor_venda
+        description: Preço em R$ por unidade_medida. Em conflitos da origem, a média dos valores.
+        data_tests: [not_null]
+      - name: tem_conflito_preco
+        description: Verdadeiro quando a origem trouxe preços diferentes para a mesma coleta.
+      - name: bandeira_na_coleta
+        description: Bandeira do posto no dia da coleta (pode diferir da atual em dim_postos).

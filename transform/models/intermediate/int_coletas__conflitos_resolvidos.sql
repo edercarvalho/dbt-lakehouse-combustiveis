@@ -1,0 +1,30 @@
+{#-
+    Resolve o grão: exatamente uma linha por coleta (posto × produto × dia).
+
+    Regra para conflitos (mesma coleta com preços diferentes na origem):
+    usa a média dos preços informados e marca a linha com tem_conflito_preco.
+    Média em vez de "o último" porque a origem não traz hora nem ordem confiável. Ver ADR 0004.
+-#}
+with coletas as (
+
+    select * from {{ ref('stg_anp__precos_revenda') }}
+
+)
+
+select
+    coleta_id,
+    cnpj_revenda,
+    produto,
+    data_coleta,
+    unidade_medida,
+    round(avg(valor_venda), 3)              as valor_venda,
+    count(*) > 1                            as tem_conflito_preco,
+    count(*)                                as qtd_registros_origem,
+    -- atributos descritivos do posto no momento da coleta
+    any_value(uf)                           as uf,
+    any_value(municipio)                    as municipio,
+    any_value(bandeira)                     as bandeira,
+    max(arquivo_origem)                     as arquivo_origem,
+    max(ingerido_em)                        as ingerido_em
+from coletas
+group by coleta_id, cnpj_revenda, produto, data_coleta, unidade_medida
