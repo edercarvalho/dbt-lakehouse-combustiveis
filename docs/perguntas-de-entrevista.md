@@ -140,3 +140,28 @@ Perguntas que um entrevistador provavelmente faria sobre este projeto, com os po
 **7. Por que lint de SQL?**
 - Padroniza estilo para revisão de código (diffs menores, leitura previsível) e pega erros simples, como referências ambíguas.
 - Regras desligadas são decisões documentadas, não silêncio.
+
+## Fase 5 — Documentação e camada semântica
+
+**1. O que é a camada semântica e que problema resolve?**
+- Define métricas (cálculo, agregação, dimensões válidas) uma vez, em YAML versionado; consumidores pedem "preço médio por mês e produto" sem reescrever SQL.
+- Evita que cada painel tenha sua própria definição de "preço médio".
+
+**2. Diferença entre semantic model, measure e metric?**
+- Semantic model: mapeia uma tabela (entidades, dimensões, medidas).
+- Measure: agregação básica de uma coluna (`average`, `count_distinct`...).
+- Metric: o que o usuário consulta — simple (uma medida), ratio, derived (expressão entre métricas, ex.: variação com `offset_window`), cumulative, conversion.
+
+**3. Por que manter um mart agregado se existe a camada semântica?**
+- Mart físico: painel conhecido, consulta barata e estável.
+- Métricas: perguntas ad hoc em qualquer recorte com a mesma definição. Os dois convivem.
+
+**4. Para que serve o time spine?**
+- Calendário completo que o MetricFlow usa para granularidades (mês, ano), offsets (mês anterior) e para não "pular" períodos sem dados. Aqui é a própria `dim_datas`.
+
+**5. O que é uma exposure e quando criar?**
+- Declara um consumidor real de modelos (painel, análise, aplicação) na linhagem; mostra o impacto de mudar um modelo.
+- Só para consumidores que existem; exposure fictícia é ruído.
+
+**6. Como a documentação chega a quem não roda o projeto?**
+- CI gera `dbt docs generate --static` sobre a amostra e publica no GitHub Pages a cada merge na `main`.

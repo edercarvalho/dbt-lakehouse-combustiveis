@@ -1,0 +1,53 @@
+name: docs
+
+# Publica a documentação do dbt (linhagem, colunas, testes) no GitHub Pages.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  LAKE_ROOT: tests/fixtures/lake
+  DUCKDB_PATH: data/warehouse/docs.duckdb
+  DBT_PROJECT_DIR: transform
+  DBT_PROFILES_DIR: transform
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run dbt deps
+      # o catálogo (tipos de coluna) precisa das relações criadas
+      - run: uv run dbt build
+      - run: uv run dbt docs generate --static
+      - name: preparar site
+        run: |
+          mkdir -p site
+          cp transform/target/static_index.html site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
