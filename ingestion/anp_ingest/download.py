@@ -1,4 +1,5 @@
 """Download idempotente para a landing zone, com retentativas e manifesto de integridade."""
+
 from __future__ import annotations
 
 import hashlib
@@ -7,7 +8,7 @@ import logging
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .catalog import SourceFile
@@ -27,7 +28,7 @@ def http_get(url: str, retries: int = 3, timeout: int = 120) -> bytes:
         except (urllib.error.URLError, TimeoutError) as exc:
             if attempt == retries:
                 raise
-            wait = 2 ** attempt
+            wait = 2**attempt
             log.warning("falha ao baixar %s (%s); nova tentativa em %ss", url, exc, wait)
             time.sleep(wait)
     raise AssertionError("inalcançável")
@@ -54,12 +55,17 @@ def download(sf: SourceFile, landing_root: Path, force: bool = False) -> tuple[P
 
     manifest = landing_root / "anp" / "_manifest.jsonl"
     with manifest.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps({
-            "dataset": sf.dataset,
-            "period": sf.period,
-            "url": sf.url,
-            "bytes": len(data),
-            "sha256": hashlib.sha256(data).hexdigest(),
-            "downloaded_at": datetime.now(timezone.utc).isoformat(),
-        }) + "\n")
+        fh.write(
+            json.dumps(
+                {
+                    "dataset": sf.dataset,
+                    "period": sf.period,
+                    "url": sf.url,
+                    "bytes": len(data),
+                    "sha256": hashlib.sha256(data).hexdigest(),
+                    "downloaded_at": datetime.now(UTC).isoformat(),
+                }
+            )
+            + "\n"
+        )
     return target, True

@@ -48,9 +48,24 @@ models:
 
   - name: dim_produtos
     description: Produtos pesquisados pela ANP, com nome de negócio e família de combustível.
+    config:
+      contract:
+        enforced: true
     columns:
       - name: produto_id
-        data_tests: [unique, not_null]
+        data_type: varchar
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique]
+      - name: produto_anp
+        data_type: varchar
+      - name: produto_nome
+        data_type: varchar
+      - name: combustivel
+        data_type: varchar
+      - name: unidade_medida
+        data_type: varchar
 
   - name: dim_datas
     description: Calendário diário de 2023 até o fim do ano corrente.
@@ -61,19 +76,32 @@ models:
   - name: fct_precos_coletas
     description: >
       Preço de venda por coleta (posto × produto × dia). Incremental com janela de
-      reprocessamento de 35 dias (var lookback_dias).
+      reprocessamento de 35 dias (var lookback_dias). Contrato aplicado: tipos e
+      constraints são verificados antes da carga.
+    config:
+      contract:
+        enforced: true
     columns:
       - name: coleta_id
-        data_tests: [unique, not_null]
+        data_type: varchar
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique]
       - name: posto_id
+        data_type: varchar
+        constraints:
+          - type: not_null
         data_tests:
-          - not_null
           - relationships:
               arguments:
                 to: ref('dim_postos')
                 field: posto_id
       - name: produto_id
-        description: Nulo indicaria produto novo na origem sem de-para no seed `produtos`.
+        data_type: varchar
+        description: >
+          Nulo indicaria produto novo na origem sem de-para no seed `produtos`. Fica como
+          teste (e não constraint) para a falha apontar a causa em vez de abortar a carga.
         data_tests:
           - not_null
           - relationships:
@@ -81,16 +109,34 @@ models:
                 to: ref('dim_produtos')
                 field: produto_id
       - name: data_coleta
+        data_type: date
+        constraints:
+          - type: not_null
         data_tests:
-          - not_null
           - relationships:
               arguments:
                 to: ref('dim_datas')
                 field: data
       - name: valor_venda
+        data_type: decimal(10,3)
         description: Preço em R$ por unidade_medida. Em conflitos da origem, a média dos valores.
-        data_tests: [not_null]
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "valor_venda > 0"
+      - name: unidade_medida
+        data_type: varchar
       - name: tem_conflito_preco
+        data_type: boolean
         description: Verdadeiro quando a origem trouxe preços diferentes para a mesma coleta.
+      - name: qtd_registros_origem
+        data_type: bigint
+      - name: uf
+        data_type: varchar
       - name: bandeira_na_coleta
+        data_type: varchar
         description: Bandeira do posto no dia da coleta (pode diferir da atual em dim_postos).
+      - name: arquivo_origem
+        data_type: varchar
+      - name: carregado_em
+        data_type: timestamp with time zone

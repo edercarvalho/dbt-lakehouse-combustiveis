@@ -1,7 +1,8 @@
 """CLI: descobre, baixa e carrega na bronze os preços de revenda da ANP.
 
-    uv run anp-ingest --since 2023-01 --datasets gasolina-etanol diesel-gnv
+uv run anp-ingest --since 2023-01 --datasets gasolina-etanol diesel-gnv
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,8 +19,9 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--since", default="2023-01", help="primeiro período (AAAA-MM)")
     p.add_argument("--until", default=None, help="último período (AAAA-MM)")
-    p.add_argument("--datasets", nargs="+", default=["gasolina-etanol", "diesel-gnv"],
-                   choices=catalog.DATASETS)
+    p.add_argument(
+        "--datasets", nargs="+", default=["gasolina-etanol", "diesel-gnv"], choices=catalog.DATASETS
+    )
     p.add_argument("--lake-root", type=Path, default=Path("data/lake"))
     p.add_argument("--force", action="store_true", help="baixa e reprocessa mesmo se já existir")
     p.add_argument("--dry-run", action="store_true", help="só lista o que seria processado")

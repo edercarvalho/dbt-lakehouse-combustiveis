@@ -9,7 +9,10 @@ HEADER = (
     "Complemento;Bairro;Cep;Produto;Data da Coleta;Valor de Venda;Valor de Compra;"
     "Unidade de Medida;Bandeira"
 )
-ROW = "SE;SP;SAO PAULO;POSTO EXEMPLO LTDA; 00.000.000/0001-91;RUA A;10;;CENTRO;01000-000;GASOLINA;02/06/2025;6,02;;R$ / litro;BRANCA"
+ROW = (
+    "SE;SP;SAO PAULO;POSTO EXEMPLO LTDA; 00.000.000/0001-91;RUA A;10;;CENTRO;01000-000;"
+    "GASOLINA;02/06/2025;6,02;;R$ / litro;BRANCA"
+)
 SF = SourceFile("gasolina-etanol", 2025, 6, "https://example.org/06.csv")
 
 
@@ -33,13 +36,12 @@ def test_to_bronze_writes_partition_with_lineage(tmp_path, encoding):
     out = bronze_path(tmp_path / "lake", SF)
     assert out.as_posix().endswith("dataset=gasolina-etanol/ano=2025/mes=06/part-0.parquet")
     con = duckdb.connect()
-    cols = [r[0] for r in con.sql(f"DESCRIBE SELECT * FROM read_parquet('{out.as_posix()}', hive_partitioning=false)").fetchall()]
-    assert cols == EXPECTED_COLUMNS + ["_source_url", "_source_file", "_ingested_at"]
+    parquet = f"read_parquet('{out.as_posix()}', hive_partitioning=false)"
+    cols = [r[0] for r in con.sql(f"DESCRIBE SELECT * FROM {parquet}").fetchall()]
+    assert cols == [*EXPECTED_COLUMNS, "_source_url", "_source_file", "_ingested_at"]
     # bronze não converte tipos: valores chegam como texto, iguais à origem
-    assert con.execute(f"SELECT valor_de_venda, cnpj_da_revenda FROM read_parquet('{out.as_posix()}', hive_partitioning=false) LIMIT 1").fetchone() == (
-        "6,02",
-        " 00.000.000/0001-91",
-    )
+    first = con.execute(f"SELECT valor_de_venda, cnpj_da_revenda FROM {parquet} LIMIT 1").fetchone()
+    assert first == ("6,02", " 00.000.000/0001-91")
 
 
 def test_reprocessing_overwrites_only_its_partition(tmp_path):

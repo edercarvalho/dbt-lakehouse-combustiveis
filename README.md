@@ -1,5 +1,7 @@
 # dbt-lakehouse-combustiveis
 
+[![ci](https://github.com/edercarvalho/dbt-lakehouse-combustiveis/actions/workflows/ci.yml/badge.svg)](https://github.com/edercarvalho/dbt-lakehouse-combustiveis/actions/workflows/ci.yml)
+
 Lakehouse local com **dbt + DuckDB + Parquet** sobre a série histórica de preços de combustíveis da ANP (~75 mil coletas por mês em postos de todo o Brasil).
 
 O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e rodar, as práticas que vagas de Analytics/Data Engineering com dbt pedem: modelagem em camadas, testes e contratos, incremental, snapshots, CI, documentação e orquestração. Cada decisão está registrada em [`docs/decisions`](docs/decisions).
@@ -32,7 +34,7 @@ O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e roda
 | Coletas no fato | 3,33 milhões, de 14,3 mil postos |
 | Landing (CSV) → bronze (Parquet zstd) | 543 MB → 55 MB |
 | Histórico de postos | 17,4 mil versões; 1.719 postos trocaram de bandeira desde 2023 |
-| `dbt build` | 11 modelos, 3 seeds, 1 snapshot e 55 testes: tudo passa, com 1 WARN (conflito de chave da origem, tratado no intermediate — ver [ADR 0003](docs/decisions/0003-bronze-texto-staging-tipado.md) e [ADR 0004](docs/decisions/0004-modelagem-dimensional-incremental.md)) |
+| `dbt build` | 11 modelos, 3 seeds, 1 snapshot, 49 data tests, 3 unit tests e constraints de contrato: tudo passa, com 1 WARN (conflito de chave da origem, tratado no intermediate — ver [ADR 0003](docs/decisions/0003-bronze-texto-staging-tipado.md) e [ADR 0004](docs/decisions/0004-modelagem-dimensional-incremental.md)) |
 | Incremental | reexecução reprocessa ~94 mil linhas (janela de 35 dias) em vez de 3,3 milhões; resultado idêntico ao full refresh |
 
 ### Exemplo: gasolina comum no Brasil ([`analyses/gasolina_media_anual_brasil.sql`](transform/analyses/gasolina_media_anual_brasil.sql))
@@ -63,6 +65,20 @@ DBT_TARGET=prod uv run dbt build                  # schemas de produção
 
 No PowerShell, troque `export` por `$env:DBT_PROJECT_DIR="transform"; $env:DBT_PROFILES_DIR="transform"`.
 
+## Qualidade
+
+| Camada de garantia | Onde |
+|---|---|
+| Testes Python (pytest) | `tests/` — catálogo, contrato do CSV, bronze idempotente |
+| Unit tests do dbt | `_*unit_tests.yml` — formato BR, conflito de preço, gaps-and-islands |
+| Data tests | grão, relacionamentos, domínios, intervalos do SCD2 (`mutually_exclusive_ranges`) |
+| Contratos | `fct_precos_coletas`, `dim_produtos`, `mart_precos_mensais_uf` (tipos + constraints) |
+| Freshness | `dbt source freshness` — idade da coleta mais recente (aviso 45 d, erro 75 d) |
+| Lint | SQLFluff (SQL) e Ruff (Python), via pre-commit |
+| CI | lint, pytest, `dbt build` 2× sobre amostra real versionada e slim CI nos PRs |
+
+Para desenvolver: `uv run pre-commit install`.
+
 ## Estrutura
 
 ```
@@ -74,7 +90,9 @@ transform/              projeto dbt
   seeds/                dados de referência versionados
   analyses/             consultas de exemplo
   macros/               limpeza (formato BR) e generate_schema_name
-tests/                  testes unitários da ingestão (pytest)
+tests/                  testes unitários da ingestão (pytest) e amostra de dados do CI
+scripts/                geração da amostra do CI
+.github/workflows/      CI
 docs/decisions/         registros de decisão de arquitetura (ADRs)
 docs/perguntas-de-entrevista.md
 ```
@@ -84,7 +102,7 @@ docs/perguntas-de-entrevista.md
 - [x] **Fase 1 — Ingestão e staging:** catálogo resiliente, landing idempotente, bronze em Parquet, staging tipado e testado
 - [x] **Fase 2 — Intermediate e marts:** esquema estrela (fato de preços, dimensões de posto, produto e data), seeds, fato incremental com janela de reprocessamento, mart mensal
 - [x] **Fase 3 — SCD2:** histórico de postos reconstruído com gaps-and-islands + snapshot do dbt; de-para de rótulos de bandeira
-- [ ] **Fase 4 — Qualidade e CI:** testes unitários do dbt, contratos de modelo, source freshness, SQLFluff, pre-commit, slim CI
+- [x] **Fase 4 — Qualidade e CI:** unit tests do dbt, contratos de modelo, source freshness, SQLFluff, Ruff, pre-commit, CI com slim CI
 - [ ] **Fase 5 — Documentação e camada semântica:** dbt docs no GitHub Pages, métricas com MetricFlow, exposures
 - [ ] **Fase 6 — Orquestração:** agendamento da ingestão e do dbt, observabilidade
 
