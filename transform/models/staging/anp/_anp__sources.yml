@@ -1,0 +1,29 @@
+version: 2
+
+sources:
+  - name: anp
+    description: >
+      Camada bronze: Parquet particionado gerado pela ingestão (ingestion/anp_ingest)
+      a partir da série histórica de preços de combustíveis da ANP. Valores em texto, como na origem.
+    config:
+      meta:
+        external_location: >-
+          read_parquet('{{ env_var("LAKE_ROOT", "data/lake") }}/bronze/anp/{name}/**/*.parquet', hive_partitioning = true)
+    tables:
+      - name: precos_revenda
+        description: >
+          Preços coletados nos postos (revenda), um arquivo por mês e grupo de produto.
+          Fonte: https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis
+        columns:
+          - name: cnpj_da_revenda
+            description: CNPJ do posto, formatado e às vezes com espaço à esquerda.
+          - name: data_da_coleta
+            description: Data no formato dd/mm/aaaa.
+          - name: valor_de_venda
+            description: Preço ao consumidor com vírgula decimal.
+          - name: dataset
+            description: Partição Hive — grupo de produto do arquivo (gasolina-etanol, diesel-gnv).
+          - name: ano
+            description: Partição Hive — ano de referência do arquivo.
+          - name: mes
+            description: Partição Hive — mês de referência do arquivo.
