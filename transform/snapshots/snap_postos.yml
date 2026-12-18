@@ -1,0 +1,15 @@
+snapshots:
+  - name: snap_postos
+    description: >
+      Captura de mudanças (SCD tipo 2 nativo do dbt) dos atributos de cada posto, a partir da
+      primeira execução. Complementa dim_postos_historico, que reconstrói o passado. Ver ADR 0005.
+    relation: ref('int_postos__estado_atual')
+    config:
+      schema: snapshots
+      unique_key: cnpj_revenda
+      strategy: check
+      check_cols: [revenda_nome, bandeira, logradouro, numero, bairro, cep, municipio, uf]
+      dbt_valid_to_current: "cast('9999-12-31' as timestamp)"
+    columns:
+      - name: cnpj_revenda
+        data_tests: [not_null]
