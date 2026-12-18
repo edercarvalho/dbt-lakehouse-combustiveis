@@ -17,3 +17,11 @@ seeds:
     columns:
       - name: uf
         data_tests: [unique, not_null]
+
+  - name: bandeiras_de_para
+    description: >
+      Rótulos de bandeira que a ANP renomeou para a mesma rede. Só entram casos comprovados
+      pelos dados (datas encadeadas e maioria dos mesmos CNPJs); trocas reais de bandeira não são mapeadas.
+    columns:
+      - name: bandeira_anp
+        data_tests: [unique, not_null]
