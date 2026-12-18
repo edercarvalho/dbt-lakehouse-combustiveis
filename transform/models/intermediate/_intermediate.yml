@@ -12,3 +12,15 @@ models:
         description: Verdadeiro quando a origem trouxe mais de um preço para a mesma coleta.
       - name: qtd_registros_origem
         description: Quantos registros da origem foram consolidados nesta linha.
+
+  - name: int_postos__estado_atual
+    description: Atributos da coleta mais recente de cada posto (base de dim_postos e snap_postos).
+    columns:
+      - name: cnpj_revenda
+        data_tests: [unique, not_null]
+
+  - name: int_postos__versoes
+    description: >
+      Versões dos atributos de cada posto (nome, bandeira, município, UF) reconstruídas das
+      observações por gaps-and-islands. Endereço fica de fora de propósito: variações de grafia
+      gerariam versões falsas.
