@@ -68,9 +68,12 @@ models:
         data_type: varchar
 
   - name: dim_datas
-    description: Calendário diário de 2023 até o fim do ano corrente.
+    description: Calendário diário de 2023 até o fim do ano corrente. Também é o time spine da camada semântica.
+    time_spine:
+      standard_granularity_column: data
     columns:
       - name: data
+        granularity: day
         data_tests: [unique, not_null]
 
   - name: fct_precos_coletas
