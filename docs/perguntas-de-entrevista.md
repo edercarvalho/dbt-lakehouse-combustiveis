@@ -45,3 +45,38 @@ Perguntas que um entrevistador provavelmente faria sobre este projeto, com os po
 **10. Se isso fosse para BigQuery ou Snowflake, o que mudaria?**
 - Novo output no `profiles.yml` com credenciais via `env_var`; a source externa viraria tabela externa (BigQuery external table / Snowflake stage).
 - Funções específicas do DuckDB nas macros (`try_strptime`, `regexp_replace` com flag) precisariam de versões por adapter — padrão `adapter.dispatch`.
+
+## Fase 2 — Intermediate, marts e incremental
+
+**1. Por que existe uma camada intermediate entre staging e marts?**
+- Staging é 1:1 com a origem; regras de negócio (aqui, resolver conflito de preço) não pertencem a ele.
+- O intermediate isola a regra num lugar só: fato, marts e análises herdam a mesma decisão.
+
+**2. Como você resolveu duas linhas com preços diferentes para a mesma coleta? Por que assim?**
+- Média + flag `tem_conflito_preco` + `qtd_registros_origem`.
+- "Último registro" seria arbitrário (sem hora nem ordem confiável); descartar perderia dado válido.
+- A flag deixa o consumidor decidir; o teste `unique` no intermediate agora é sem tolerância.
+
+**3. Explique a estratégia incremental do fato.**
+- `delete+insert` por `coleta_id`, filtrando `data_coleta >= max(data_coleta) - 35 dias`.
+- Janela cobre republicação do mês corrente e correções tardias; delete+insert torna a reexecução idempotente.
+- Validado: execução incremental = 93,9 mil linhas; resultado idêntico ao full refresh.
+
+**4. Quando você usaria `merge`, `append` ou `delete+insert`?**
+- `append`: eventos imutáveis, sem correção (logs). Barato, mas duplica se reexecutar.
+- `merge`: atualizações pontuais por chave em warehouses que otimizam MERGE (Snowflake, BigQuery, Databricks).
+- `delete+insert`: reprocessar blocos inteiros (janelas/partições); simples e previsível no DuckDB.
+
+**5. O que acontece se a ANP corrigir um preço de 3 meses atrás?**
+- Fora da janela: não é capturado no incremental. Opções: `--full-refresh` periódico (barato aqui), aumentar a janela, ou detectar arquivos alterados pelo SHA-256 do manifesto e reprocessar só aqueles meses.
+
+**6. Por que `dim_postos` é SCD1 e como você não perde o histórico?**
+- Fase 2 entrega o estado atual; o fato guarda `bandeira_na_coleta` e `uf` (atributos degenerados) para análises históricas.
+- SCD2 completo vem na fase 3.
+
+**7. Por que o join com `dim_produtos` é left e não inner?**
+- Inner join faria um produto novo na origem sumir em silêncio. Com left join, `produto_id` fica nulo e o teste `not_null` falha, forçando atualizar o seed.
+
+**8. Por que usar seeds aqui? Quando não usar?**
+- Dados de referência pequenos, estáveis e decididos pelo negócio (de-para de produtos, UFs): versionados e revisados por PR.
+- Não usar para dados grandes ou que mudam com frequência; isso é source.

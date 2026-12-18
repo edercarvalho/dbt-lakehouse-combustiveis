@@ -9,7 +9,7 @@ O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e roda
 ```
  ANP (gov.br)                 landing                  bronze                         dbt (DuckDB)
  página da série  ──catálogo──► CSV original ──contrato──► Parquet (texto, Hive)  ──source externa──►  staging ─► intermediate ─► marts
- histórica         + download   + manifesto   de colunas    dataset=/ano=/mes=                     (views)     (fase 2)       (fase 2)
+ histórica         + download   + manifesto   de colunas    dataset=/ano=/mes=                     (views)   (conflitos)   (estrela)
                     idempotente   SHA-256
 ```
 
@@ -18,15 +18,29 @@ O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e roda
 | landing | `data/lake/landing/anp/` | CSV exatamente como publicado + `_manifest.jsonl` |
 | bronze | `data/lake/bronze/anp/precos_revenda/` | Parquet zstd, todas as colunas em texto, colunas de linhagem |
 | staging | `stg_anp__precos_revenda` | tipagem, limpeza, chave substituta, testes de contrato |
+| seeds | `produtos`, `unidades_federativas` | de-para de produtos e UFs, versionados em CSV |
+| intermediate | `int_coletas__conflitos_resolvidos` | uma linha por coleta; conflitos de preço resolvidos e sinalizados |
+| marts/core | `fct_precos_coletas`, `dim_postos`, `dim_produtos`, `dim_datas` | esquema estrela; fato **incremental** com janela de 35 dias |
+| marts/analytics | `mart_precos_mensais_uf` | preço médio/mediano/mín/máx por mês × UF × produto, com variação mensal |
 
 ### Carga atual (jan/2023 a nov/2026)
 
 | Métrica | Valor |
 |---|---|
 | Arquivos da origem | 92 (gasolina/etanol e diesel/GNV, 46 meses cada; abr/2026 não publicado pela ANP) |
-| Linhas no staging | 3,33 milhões |
+| Coletas no fato | 3,33 milhões, de 14,3 mil postos |
 | Landing (CSV) → bronze (Parquet zstd) | 543 MB → 55 MB |
-| `dbt build` | 1 modelo, 16 testes: 16 PASS, 1 WARN (conflito de chave conhecido, ver [ADR 0003](docs/decisions/0003-bronze-texto-staging-tipado.md)) |
+| `dbt build` | 7 modelos, 2 seeds e 45 testes: tudo passa, com 1 WARN (conflito de chave da origem, tratado no intermediate — ver [ADR 0003](docs/decisions/0003-bronze-texto-staging-tipado.md) e [ADR 0004](docs/decisions/0004-modelagem-dimensional-incremental.md)) |
+| Incremental | reexecução reprocessa ~94 mil linhas (janela de 35 dias) em vez de 3,3 milhões; resultado idêntico ao full refresh |
+
+### Exemplo: gasolina comum no Brasil ([`analyses/gasolina_media_anual_brasil.sql`](transform/analyses/gasolina_media_anual_brasil.sql))
+
+| Ano | Preço médio (R$/l) | Postos pesquisados | Variação |
+|---|---|---|---|
+| 2023 | 5,53 | 10.027 | — |
+| 2024 | 5,93 | 10.992 | +7,2% |
+| 2025 | 6,25 | 8.635 | +5,4% |
+| 2026 (até nov) | 6,54 | 8.288 | +4,6% |
 
 ## Como executar
 
@@ -53,6 +67,10 @@ No PowerShell, troque `export` por `$env:DBT_PROJECT_DIR="transform"; $env:DBT_P
 ingestion/anp_ingest/   catálogo, download e conversão para bronze (Python + DuckDB)
 transform/              projeto dbt
   models/staging/anp/   sources, modelo de staging e testes
+  models/intermediate/  regras de negócio (resolução de conflitos)
+  models/marts/         esquema estrela (core) e agregados para BI (analytics)
+  seeds/                dados de referência versionados
+  analyses/             consultas de exemplo
   macros/               limpeza (formato BR) e generate_schema_name
 tests/                  testes unitários da ingestão (pytest)
 docs/decisions/         registros de decisão de arquitetura (ADRs)
@@ -62,7 +80,7 @@ docs/perguntas-de-entrevista.md
 ## Roadmap
 
 - [x] **Fase 1 — Ingestão e staging:** catálogo resiliente, landing idempotente, bronze em Parquet, staging tipado e testado
-- [ ] **Fase 2 — Intermediate e marts:** modelo dimensional (fato de preços, dimensões de posto, produto, localidade, data), materialização incremental
+- [x] **Fase 2 — Intermediate e marts:** esquema estrela (fato de preços, dimensões de posto, produto e data), seeds, fato incremental com janela de reprocessamento, mart mensal
 - [ ] **Fase 3 — Snapshots:** histórico SCD2 de postos (bandeira, endereço)
 - [ ] **Fase 4 — Qualidade e CI:** testes unitários do dbt, contratos de modelo, source freshness, SQLFluff, pre-commit, slim CI
 - [ ] **Fase 5 — Documentação e camada semântica:** dbt docs no GitHub Pages, métricas com MetricFlow, exposures
