@@ -1,0 +1,42 @@
+[sqlfluff]
+dialect = duckdb
+templater = jinja
+max_line_length = 120
+# AM04: select * é intencional nos CTEs de importação (padrão dbt)
+# ST06: ordem das colunas segue a leitura de negócio, não o tipo
+# RF04: nomes como "mes", "ano" e "data" são do domínio
+# ST05: subconsulta curta no filtro incremental é mais legível que CTE
+exclude_rules = AM04, ST06, RF04, ST05
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+load_macros_from_path = transform/macros
+library_path = .sqlfluff_libs
+
+[sqlfluff:indentation]
+tab_space_size = 4
+indented_joins = False
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit
+
+# alinhamento dos aliases ("as") dentro do select é intencional
+[sqlfluff:layout:type:alias_expression]
+spacing_before = align
+align_within = select_clause
+align_scope = bracketed
