@@ -4,6 +4,8 @@
 
 Lakehouse local com **dbt + DuckDB + Parquet** sobre a série histórica de preços de combustíveis da ANP (~75 mil coletas por mês em postos de todo o Brasil).
 
+📚 **Documentação do dbt (linhagem, colunas, testes):** https://edercarvalho.github.io/dbt-lakehouse-combustiveis/
+
 O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e rodar, as práticas que vagas de Analytics/Data Engineering com dbt pedem: modelagem em camadas, testes e contratos, incremental, snapshots, CI, documentação e orquestração. Cada decisão está registrada em [`docs/decisions`](docs/decisions).
 
 ## Arquitetura
@@ -37,7 +39,9 @@ O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e roda
 | `dbt build` | 11 modelos, 3 seeds, 1 snapshot, 49 data tests, 3 unit tests e constraints de contrato: tudo passa, com 1 WARN (conflito de chave da origem, tratado no intermediate — ver [ADR 0003](docs/decisions/0003-bronze-texto-staging-tipado.md) e [ADR 0004](docs/decisions/0004-modelagem-dimensional-incremental.md)) |
 | Incremental | reexecução reprocessa ~94 mil linhas (janela de 35 dias) em vez de 3,3 milhões; resultado idêntico ao full refresh |
 
-### Exemplo: gasolina comum no Brasil ([`analyses/gasolina_media_anual_brasil.sql`](transform/analyses/gasolina_media_anual_brasil.sql))
+### Exemplo: gasolina comum no Brasil
+
+Gerado por [`analyses/gasolina_media_anual_brasil.sql`](transform/analyses/gasolina_media_anual_brasil.sql) (registrado como *exposure* no dbt).
 
 | Ano | Preço médio (R$/l) | Postos pesquisados | Variação |
 |---|---|---|---|
@@ -45,6 +49,27 @@ O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e roda
 | 2024 | 5,93 | 10.992 | +7,2% |
 | 2025 | 6,25 | 8.635 | +5,4% |
 | 2026 (até nov) | 6,54 | 8.288 | +4,6% |
+
+## Camada semântica
+
+Métricas definidas uma vez em [`models/semantic/precos.yml`](transform/models/semantic/precos.yml) (MetricFlow): `preco_medio`, `preco_mediano`, `coletas`, `postos_pesquisados`, `taxa_conflito_preco` e `variacao_preco_medio_mensal`.
+
+```bash
+cd transform
+PYTHONUTF8=1 DBT_PROFILES_DIR=. LAKE_ROOT=../data/lake DUCKDB_PATH=../data/warehouse/dev.duckdb \
+  uv run mf query --metrics preco_medio,variacao_preco_medio_mensal \
+  --group-by metric_time__month,produto__produto_nome \
+  --where "{{ Dimension('produto__produto_nome') }} = 'Gasolina comum'" --start-time 2026-07-01
+```
+
+```
+metric_time__month   produto__produto_nome   preco_medio   variacao_preco_medio_mensal
+2026-07-01           Gasolina comum              6.61793                    -0.00582183
+2026-08-01           Gasolina comum              6.56829                    -0.00750209
+2026-09-01           Gasolina comum              6.55781                    -0.00159503
+2026-10-01           Gasolina comum              6.53713                    -0.00315314
+2026-11-01           Gasolina comum              6.49963                    -0.00573616
+```
 
 ## Como executar
 
@@ -76,6 +101,7 @@ No PowerShell, troque `export` por `$env:DBT_PROJECT_DIR="transform"; $env:DBT_P
 | Freshness | `dbt source freshness` — idade da coleta mais recente (aviso 45 d, erro 75 d) |
 | Lint | SQLFluff (SQL) e Ruff (Python), via pre-commit |
 | CI | lint, pytest, `dbt build` 2× sobre amostra real versionada e slim CI nos PRs |
+| Docs | `dbt docs` publicado no GitHub Pages a cada merge na `main` |
 
 Para desenvolver: `uv run pre-commit install`.
 
@@ -87,6 +113,7 @@ transform/              projeto dbt
   models/staging/anp/   sources, modelo de staging e testes
   models/intermediate/  regras de negócio (resolução de conflitos)
   models/marts/         esquema estrela (core) e agregados para BI (analytics)
+  models/semantic/      semantic models e métricas (MetricFlow)
   seeds/                dados de referência versionados
   analyses/             consultas de exemplo
   macros/               limpeza (formato BR) e generate_schema_name
@@ -103,7 +130,7 @@ docs/perguntas-de-entrevista.md
 - [x] **Fase 2 — Intermediate e marts:** esquema estrela (fato de preços, dimensões de posto, produto e data), seeds, fato incremental com janela de reprocessamento, mart mensal
 - [x] **Fase 3 — SCD2:** histórico de postos reconstruído com gaps-and-islands + snapshot do dbt; de-para de rótulos de bandeira
 - [x] **Fase 4 — Qualidade e CI:** unit tests do dbt, contratos de modelo, source freshness, SQLFluff, Ruff, pre-commit, CI com slim CI
-- [ ] **Fase 5 — Documentação e camada semântica:** dbt docs no GitHub Pages, métricas com MetricFlow, exposures
+- [x] **Fase 5 — Documentação e camada semântica:** dbt docs no GitHub Pages, métricas com MetricFlow (ratio e derived com offset), time spine, exposure
 - [ ] **Fase 6 — Orquestração:** agendamento da ingestão e do dbt, observabilidade
 
 ## Dados

@@ -1,0 +1,133 @@
+semantic_models:
+  - name: coletas
+    description: Coletas de preço (grão do fato). Base de todas as métricas de preço.
+    model: ref('fct_precos_coletas')
+    defaults:
+      agg_time_dimension: data_coleta
+    entities:
+      - name: coleta
+        type: primary
+        expr: coleta_id
+      - name: posto
+        type: foreign
+        expr: posto_id
+      - name: produto
+        type: foreign
+        expr: produto_id
+    dimensions:
+      - name: data_coleta
+        type: time
+        type_params:
+          time_granularity: day
+      - name: uf
+        type: categorical
+      - name: bandeira_na_coleta
+        type: categorical
+      - name: tem_conflito_preco
+        type: categorical
+    measures:
+      - name: preco_medio
+        description: Média simples do preço de venda.
+        agg: average
+        expr: valor_venda
+      - name: preco_mediano
+        agg: median
+        expr: valor_venda
+      - name: coletas
+        agg: count
+        expr: coleta_id
+      - name: postos_pesquisados
+        agg: count_distinct
+        expr: posto_id
+      - name: coletas_com_conflito
+        agg: sum_boolean
+        expr: tem_conflito_preco
+
+  - name: produtos
+    model: ref('dim_produtos')
+    entities:
+      - name: produto
+        type: primary
+        expr: produto_id
+    dimensions:
+      - name: produto_nome
+        type: categorical
+      - name: combustivel
+        type: categorical
+
+  - name: postos
+    model: ref('dim_postos')
+    entities:
+      - name: posto
+        type: primary
+        expr: posto_id
+    dimensions:
+      - name: bandeira_atual
+        type: categorical
+        expr: bandeira
+      - name: regiao_nome
+        type: categorical
+      - name: municipio
+        type: categorical
+
+metrics:
+  - name: preco_medio
+    label: Preço médio (R$)
+    description: Preço médio de venda ao consumidor. Combine com produto__produto_nome para não misturar litro e m³.
+    type: simple
+    type_params:
+      measure: preco_medio
+
+  - name: preco_mediano
+    label: Preço mediano (R$)
+    type: simple
+    type_params:
+      measure: preco_mediano
+
+  - name: coletas
+    label: Coletas
+    type: simple
+    type_params:
+      measure: coletas
+
+  - name: postos_pesquisados
+    label: Postos pesquisados
+    type: simple
+    type_params:
+      measure: postos_pesquisados
+
+  - name: coletas_com_conflito
+    label: Coletas com conflito de preço
+    type: simple
+    type_params:
+      measure: coletas_com_conflito
+
+  - name: taxa_conflito_preco
+    label: Taxa de coletas com conflito de preço
+    description: Fração das coletas em que a origem trouxe preços diferentes (ver ADR 0004).
+    type: ratio
+    type_params:
+      numerator: coletas_com_conflito
+      denominator: coletas
+
+  - name: preco_medio_mes_anterior
+    label: Preço médio do mês anterior (R$)
+    type: derived
+    type_params:
+      expr: preco_medio_anterior
+      metrics:
+        - name: preco_medio
+          offset_window: 1 month
+          alias: preco_medio_anterior
+
+  - name: variacao_preco_medio_mensal
+    label: Variação do preço médio sobre o mês anterior
+    description: Variação relativa; consulte com metric_time na granularidade de mês.
+    type: derived
+    type_params:
+      expr: (preco_medio - preco_medio_anterior) / preco_medio_anterior
+      metrics:
+        - name: preco_medio
+        - name: preco_medio
+          offset_window: 1 month
+          alias: preco_medio_anterior

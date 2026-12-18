@@ -1,0 +1,15 @@
+exposures:
+  - name: readme_exemplo_gasolina
+    label: "README: gasolina comum no Brasil"
+    type: analysis
+    maturity: medium
+    url: https://github.com/edercarvalho/dbt-lakehouse-combustiveis#exemplo-gasolina-comum-no-brasil
+    description: >
+      Tabela de preço médio anual da gasolina comum publicada no README, gerada pela
+      analysis gasolina_media_anual_brasil. Se o fato ou a dimensão mudarem, a tabela
+      precisa ser recalculada.
+    depends_on:
+      - ref('fct_precos_coletas')
+      - ref('dim_produtos')
+    owner:
+      name: Eder Carvalho
