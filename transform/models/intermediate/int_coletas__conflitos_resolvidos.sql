@@ -7,7 +7,7 @@
 -#}
 with coletas as (
 
-    select * from {{ ref('stg_anp__precos_revenda') }}
+    select * from {{ ref('int_coletas__padronizadas') }}
 
 )
 

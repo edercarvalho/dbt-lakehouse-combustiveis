@@ -17,6 +17,35 @@ models:
                 to: ref('unidades_federativas')
                 field: uf
 
+  - name: dim_postos_historico
+    description: >
+      Postos em SCD tipo 2: uma linha por versão de nome, bandeira, município e UF, com
+      intervalo de validade semiaberto [valido_de, valido_ate).
+    data_tests:
+      - dbt_utils.mutually_exclusive_ranges:
+          arguments:
+            lower_bound_column: valido_de
+            upper_bound_column: valido_ate
+            partition_by: cnpj_revenda
+            gaps: not_allowed
+    columns:
+      - name: posto_versao_id
+        data_tests: [unique, not_null]
+      - name: posto_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_postos')
+                field: posto_id
+      - name: cnpj_revenda
+        description: Exatamente uma versão atual por posto.
+        data_tests:
+          - unique:
+              config:
+                where: "versao_atual"
+      - name: valido_ate
+        description: Fim exclusivo da validade; 9999-12-31 na versão atual.
+
   - name: dim_produtos
     description: Produtos pesquisados pela ANP, com nome de negócio e família de combustível.
     columns:
