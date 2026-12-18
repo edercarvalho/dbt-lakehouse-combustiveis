@@ -11,6 +11,12 @@ sources:
           read_parquet('{{ env_var("LAKE_ROOT", "data/lake") }}/bronze/anp/{name}/**/*.parquet', hive_partitioning = true)
     tables:
       - name: precos_revenda
+        config:
+          # frescor do dado (coleta mais recente), não da ingestão: a ANP publica mensalmente
+          loaded_at_field: "try_strptime(data_da_coleta, '%d/%m/%Y')"
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 75, period: day}
         description: >
           Preços coletados nos postos (revenda), um arquivo por mês e grupo de produto.
           Fonte: https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis

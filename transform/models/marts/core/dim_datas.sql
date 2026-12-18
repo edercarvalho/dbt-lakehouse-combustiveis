@@ -10,13 +10,13 @@ with dias as (
 )
 
 select
-    cast(date_day as date)                          as data,
-    extract(year from date_day)::int                as ano,
-    extract(quarter from date_day)::int             as trimestre,
-    extract(month from date_day)::int               as mes,
-    strftime(date_day, '%Y-%m')                     as ano_mes,
-    extract(isoyear from date_day)::int             as ano_iso,
-    extract(week from date_day)::int                as semana_iso,
-    extract(isodow from date_day)::int              as dia_semana_iso,
-    extract(isodow from date_day) in (6, 7)         as fim_de_semana
+    cast(date_day as date)                      as data,
+    cast(extract(year from date_day) as int)    as ano,
+    cast(extract(quarter from date_day) as int) as trimestre,
+    cast(extract(month from date_day) as int)   as mes,
+    strftime(date_day, '%Y-%m')                 as ano_mes,
+    cast(extract(isoyear from date_day) as int) as ano_iso,
+    cast(extract(week from date_day) as int)    as semana_iso,
+    cast(extract(isodow from date_day) as int)  as dia_semana_iso,
+    extract(isodow from date_day) in (6, 7)     as fim_de_semana
 from dias

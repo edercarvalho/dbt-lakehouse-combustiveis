@@ -4,7 +4,11 @@ models:
   - name: mart_precos_mensais_uf
     description: >
       Preço médio, mediano, mínimo e máximo por mês, UF e produto, com quantidade de postos
-      e variação percentual sobre o mês anterior. Tabela pensada para consumo direto em BI.
+      e variação percentual sobre o mês anterior. Tabela pensada para consumo direto em BI;
+      o contrato protege os consumidores contra mudanças de tipo ou de colunas.
+    config:
+      contract:
+        enforced: true
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -14,9 +18,38 @@ models:
             expression: "preco_minimo <= preco_mediano and preco_mediano <= preco_maximo"
     columns:
       - name: mes
+        data_type: date
         description: Primeiro dia do mês de referência.
-        data_tests: [not_null]
+        constraints: [{type: not_null}]
+      - name: uf
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: uf_nome
+        data_type: varchar
+      - name: regiao_nome
+        data_type: varchar
+      - name: produto_nome
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: combustivel
+        data_type: varchar
+      - name: unidade_medida
+        data_type: varchar
+      - name: qtd_coletas
+        data_type: bigint
       - name: qtd_postos
+        data_type: bigint
         description: Postos distintos com pelo menos uma coleta no mês.
+      - name: preco_medio
+        data_type: decimal(10,3)
+      - name: preco_mediano
+        data_type: decimal(10,3)
+      - name: preco_minimo
+        data_type: decimal(10,3)
+      - name: preco_maximo
+        data_type: decimal(10,3)
+      - name: preco_desvio_padrao
+        data_type: decimal(10,3)
       - name: variacao_pct_mes_anterior
+        data_type: decimal(8,2)
         description: Variação percentual do preço médio sobre o mês anterior (nulo no primeiro mês da série).

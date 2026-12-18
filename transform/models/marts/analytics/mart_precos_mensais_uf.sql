@@ -2,7 +2,7 @@
 with precos as (
 
     select
-        date_trunc('month', fct.data_coleta)::date  as mes,
+        date_trunc('month', fct.data_coleta)::date as mes,
         fct.uf,
         fct.produto_id,
         fct.posto_id,
@@ -17,13 +17,13 @@ agregado as (
         mes,
         uf,
         produto_id,
-        count(*)                            as qtd_coletas,
-        count(distinct posto_id)            as qtd_postos,
-        round(avg(valor_venda), 3)          as preco_medio,
-        round(median(valor_venda), 3)       as preco_mediano,
-        min(valor_venda)                    as preco_minimo,
-        max(valor_venda)                    as preco_maximo,
-        round(stddev_samp(valor_venda), 3)  as preco_desvio_padrao
+        count(*)                                   as qtd_coletas,
+        count(distinct posto_id)                   as qtd_postos,
+        (avg(valor_venda))::decimal(10, 3)         as preco_medio,
+        (median(valor_venda))::decimal(10, 3)      as preco_mediano,
+        min(valor_venda)                           as preco_minimo,
+        max(valor_venda)                           as preco_maximo,
+        (stddev_samp(valor_venda))::decimal(10, 3) as preco_desvio_padrao
     from precos
     group by mes, uf, produto_id
 
@@ -44,9 +44,9 @@ select
     agregado.preco_minimo,
     agregado.preco_maximo,
     agregado.preco_desvio_padrao,
-    round(
-        100.0 * (agregado.preco_medio / lag(agregado.preco_medio) over janela - 1), 2
-    )                                       as variacao_pct_mes_anterior
+    (
+        100.0 * (agregado.preco_medio / lag(agregado.preco_medio) over janela - 1)
+    )::decimal(8, 2) as variacao_pct_mes_anterior
 from agregado
 inner join {{ ref('dim_produtos') }} as produtos
     on agregado.produto_id = produtos.produto_id
