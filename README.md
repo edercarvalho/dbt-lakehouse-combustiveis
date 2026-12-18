@@ -34,7 +34,7 @@ O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e roda
 | Coletas no fato | 3,33 milhões, de 14,3 mil postos |
 | Landing (CSV) → bronze (Parquet zstd) | 543 MB → 55 MB |
 | Histórico de postos | 17,4 mil versões; 1.719 postos trocaram de bandeira desde 2023 |
-| `dbt build` | 11 modelos, 3 seeds, 1 snapshot, 55 data tests e 3 unit tests: tudo passa, com 1 WARN (conflito de chave da origem, tratado no intermediate — ver [ADR 0003](docs/decisions/0003-bronze-texto-staging-tipado.md) e [ADR 0004](docs/decisions/0004-modelagem-dimensional-incremental.md)) |
+| `dbt build` | 11 modelos, 3 seeds, 1 snapshot, 49 data tests, 3 unit tests e constraints de contrato: tudo passa, com 1 WARN (conflito de chave da origem, tratado no intermediate — ver [ADR 0003](docs/decisions/0003-bronze-texto-staging-tipado.md) e [ADR 0004](docs/decisions/0004-modelagem-dimensional-incremental.md)) |
 | Incremental | reexecução reprocessa ~94 mil linhas (janela de 35 dias) em vez de 3,3 milhões; resultado idêntico ao full refresh |
 
 ### Exemplo: gasolina comum no Brasil ([`analyses/gasolina_media_anual_brasil.sql`](transform/analyses/gasolina_media_anual_brasil.sql))
