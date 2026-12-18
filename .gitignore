@@ -1,0 +1,18 @@
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# dados (gerados pela ingestão; nunca versionados)
+data/lake/
+data/warehouse/*
+!data/warehouse/.gitkeep
+
+# dbt
+transform/target/
+transform/dbt_packages/
+transform/logs/
+logs/
+
+.env
