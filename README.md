@@ -18,9 +18,10 @@ O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e roda
 | landing | `data/lake/landing/anp/` | CSV exatamente como publicado + `_manifest.jsonl` |
 | bronze | `data/lake/bronze/anp/precos_revenda/` | Parquet zstd, todas as colunas em texto, colunas de linhagem |
 | staging | `stg_anp__precos_revenda` | tipagem, limpeza, chave substituta, testes de contrato |
-| seeds | `produtos`, `unidades_federativas` | de-para de produtos e UFs, versionados em CSV |
+| seeds | `produtos`, `unidades_federativas`, `bandeiras_de_para` | de-paras e dados de referência versionados em CSV |
 | intermediate | `int_coletas__conflitos_resolvidos` | uma linha por coleta; conflitos de preço resolvidos e sinalizados |
-| marts/core | `fct_precos_coletas`, `dim_postos`, `dim_produtos`, `dim_datas` | esquema estrela; fato **incremental** com janela de 35 dias |
+| marts/core | `fct_precos_coletas`, `dim_postos`, `dim_postos_historico`, `dim_produtos`, `dim_datas` | esquema estrela; fato **incremental** com janela de 35 dias; postos em **SCD2** |
+| snapshots | `snap_postos` | snapshot `check` do dbt para capturar mudanças futuras dos postos |
 | marts/analytics | `mart_precos_mensais_uf` | preço médio/mediano/mín/máx por mês × UF × produto, com variação mensal |
 
 ### Carga atual (jan/2023 a nov/2026)
@@ -30,7 +31,8 @@ O objetivo é demonstrar, num projeto que qualquer pessoa consegue clonar e roda
 | Arquivos da origem | 92 (gasolina/etanol e diesel/GNV, 46 meses cada; abr/2026 não publicado pela ANP) |
 | Coletas no fato | 3,33 milhões, de 14,3 mil postos |
 | Landing (CSV) → bronze (Parquet zstd) | 543 MB → 55 MB |
-| `dbt build` | 7 modelos, 2 seeds e 45 testes: tudo passa, com 1 WARN (conflito de chave da origem, tratado no intermediate — ver [ADR 0003](docs/decisions/0003-bronze-texto-staging-tipado.md) e [ADR 0004](docs/decisions/0004-modelagem-dimensional-incremental.md)) |
+| Histórico de postos | 17,4 mil versões; 1.719 postos trocaram de bandeira desde 2023 |
+| `dbt build` | 11 modelos, 3 seeds, 1 snapshot e 55 testes: tudo passa, com 1 WARN (conflito de chave da origem, tratado no intermediate — ver [ADR 0003](docs/decisions/0003-bronze-texto-staging-tipado.md) e [ADR 0004](docs/decisions/0004-modelagem-dimensional-incremental.md)) |
 | Incremental | reexecução reprocessa ~94 mil linhas (janela de 35 dias) em vez de 3,3 milhões; resultado idêntico ao full refresh |
 
 ### Exemplo: gasolina comum no Brasil ([`analyses/gasolina_media_anual_brasil.sql`](transform/analyses/gasolina_media_anual_brasil.sql))
@@ -81,7 +83,7 @@ docs/perguntas-de-entrevista.md
 
 - [x] **Fase 1 — Ingestão e staging:** catálogo resiliente, landing idempotente, bronze em Parquet, staging tipado e testado
 - [x] **Fase 2 — Intermediate e marts:** esquema estrela (fato de preços, dimensões de posto, produto e data), seeds, fato incremental com janela de reprocessamento, mart mensal
-- [ ] **Fase 3 — Snapshots:** histórico SCD2 de postos (bandeira, endereço)
+- [x] **Fase 3 — SCD2:** histórico de postos reconstruído com gaps-and-islands + snapshot do dbt; de-para de rótulos de bandeira
 - [ ] **Fase 4 — Qualidade e CI:** testes unitários do dbt, contratos de modelo, source freshness, SQLFluff, pre-commit, slim CI
 - [ ] **Fase 5 — Documentação e camada semântica:** dbt docs no GitHub Pages, métricas com MetricFlow, exposures
 - [ ] **Fase 6 — Orquestração:** agendamento da ingestão e do dbt, observabilidade
