@@ -53,6 +53,8 @@ jobs:
         run: uv run dbt build
       - name: dbt build (segunda execução, caminho incremental)
         run: uv run dbt build
+      - name: valida as definições do Dagster (usa o manifest gerado acima)
+        run: uv run dagster definitions validate -m lakehouse_orchestration.definitions
       - uses: actions/upload-artifact@v4
         with:
           name: dbt-artifacts
