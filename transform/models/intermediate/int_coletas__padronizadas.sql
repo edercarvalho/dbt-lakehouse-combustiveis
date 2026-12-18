@@ -5,8 +5,7 @@
 -#}
 {{ config(materialized='ephemeral') }}
 
-select
-    coletas.* replace (coalesce(de_para.bandeira, coletas.bandeira) as bandeira)
+select coletas.* replace (coalesce(de_para.bandeira, coletas.bandeira) as bandeira)
 from {{ ref('stg_anp__precos_revenda') }} as coletas
 left join {{ ref('bandeiras_de_para') }} as de_para
     on coletas.bandeira = de_para.bandeira_anp

@@ -1,0 +1,34 @@
+unit_tests:
+  - name: conflito_de_preco_vira_media_com_flag
+    model: int_coletas__conflitos_resolvidos
+    given:
+      - input: ref('int_coletas__padronizadas')
+        format: sql
+        rows: |
+          select 'k1' as coleta_id, 'A' as cnpj_revenda, 'GASOLINA' as produto, date '2024-06-10' as data_coleta,
+                 'litro' as unidade_medida, 5.480::decimal(10,3) as valor_venda, 'SP' as uf, 'TAUBATE' as municipio,
+                 'VIBRA' as bandeira, '2024-06.csv' as arquivo_origem, now() as ingerido_em
+          union all
+          select 'k1', 'A', 'GASOLINA', date '2024-06-10', 'litro', 5.650::decimal(10,3), 'SP', 'TAUBATE', 'VIBRA', '2024-06.csv', now()
+          union all
+          select 'k2', 'B', 'ETANOL', date '2024-06-10', 'litro', 3.990::decimal(10,3), 'SP', 'TAUBATE', 'BRANCA', '2024-06.csv', now()
+    expect:
+      rows:
+        - {coleta_id: k1, valor_venda: 5.565, tem_conflito_preco: true, qtd_registros_origem: 2}
+        - {coleta_id: k2, valor_venda: 3.990, tem_conflito_preco: false, qtd_registros_origem: 1}
+
+  - name: gaps_and_islands_gera_versoes_contiguas
+    description: Bandeira X -> Y -> X gera três versões; o retorno a X é uma nova versão.
+    model: int_postos__versoes
+    given:
+      - input: ref('int_coletas__padronizadas')
+        format: sql
+        rows: |
+          select 'A' as cnpj_revenda, d::date as data_coleta, 'POSTO A' as revenda_nome, b as bandeira,
+                 'TAUBATE' as municipio, 'SP' as uf
+          from (values ('2024-01-01', 'X'), ('2024-01-08', 'X'), ('2024-02-01', 'Y'), ('2024-03-01', 'X')) as t(d, b)
+    expect:
+      rows:
+        - {versao: 1, bandeira: X, valido_de: "2024-01-01", valido_ate: "2024-02-01", versao_atual: false}
+        - {versao: 2, bandeira: Y, valido_de: "2024-02-01", valido_ate: "2024-03-01", versao_atual: false}
+        - {versao: 3, bandeira: X, valido_de: "2024-03-01", valido_ate: "9999-12-31", versao_atual: true}

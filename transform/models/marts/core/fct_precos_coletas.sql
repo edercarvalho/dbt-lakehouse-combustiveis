@@ -19,9 +19,10 @@ with coletas as (
 
     select * from {{ ref('int_coletas__conflitos_resolvidos') }}
     {% if is_incremental() %}
-    where data_coleta >= (
-        select max(data_coleta) - interval '{{ var("lookback_dias", 35) }} days' from {{ this }}
-    )
+        where data_coleta >= (
+            select max(carregado.data_coleta) - interval '{{ var("lookback_dias", 35) }} days'
+            from {{ this }} as carregado
+        )
     {% endif %}
 
 )
@@ -37,9 +38,9 @@ select
     coletas.qtd_registros_origem,
     -- atributos do posto no dia da coleta (a dimensão guarda só o estado atual)
     coletas.uf,
-    coletas.bandeira                                as bandeira_na_coleta,
+    coletas.bandeira                                                 as bandeira_na_coleta,
     coletas.arquivo_origem,
-    current_timestamp                               as carregado_em
+    current_timestamp                                                as carregado_em
 from coletas
 -- left join + teste not_null em produto_id: produto novo na origem falha o teste em vez de sumir
 left join {{ ref('dim_produtos') }} as produtos

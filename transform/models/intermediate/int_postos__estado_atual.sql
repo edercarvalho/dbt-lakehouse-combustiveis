@@ -10,16 +10,16 @@ with coletas as (
 
 select
     cnpj_revenda,
-    arg_max(revenda_nome, data_coleta)  as revenda_nome,
-    arg_max(bandeira, data_coleta)      as bandeira,
-    arg_max(logradouro, data_coleta)    as logradouro,
-    arg_max(numero, data_coleta)        as numero,
-    arg_max(bairro, data_coleta)        as bairro,
-    arg_max(cep, data_coleta)           as cep,
-    arg_max(municipio, data_coleta)     as municipio,
-    arg_max(uf, data_coleta)            as uf,
-    min(data_coleta)                    as primeira_coleta,
-    max(data_coleta)                    as ultima_coleta,
-    count(*)                            as qtd_coletas
+    arg_max(revenda_nome, data_coleta) as revenda_nome,
+    arg_max(bandeira, data_coleta)     as bandeira,
+    arg_max(logradouro, data_coleta)   as logradouro,
+    arg_max(numero, data_coleta)       as numero,
+    arg_max(bairro, data_coleta)       as bairro,
+    arg_max(cep, data_coleta)          as cep,
+    arg_max(municipio, data_coleta)    as municipio,
+    arg_max(uf, data_coleta)           as uf,
+    min(data_coleta)                   as primeira_coleta,
+    max(data_coleta)                   as ultima_coleta,
+    count(*)                           as qtd_coletas
 from coletas
 group by cnpj_revenda

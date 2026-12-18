@@ -23,9 +23,9 @@ diario as (
         -- min() sobre o struct escolhe um conjunto determinístico se o mesmo dia tiver divergências
         min(struct_pack(
             revenda_nome := revenda_nome,
-            bandeira     := bandeira,
-            municipio    := municipio,
-            uf           := uf
+            bandeira := bandeira,
+            municipio := municipio,
+            uf := uf
         )) as atributos
     from coletas
     group by cnpj_revenda, data_coleta
@@ -60,11 +60,24 @@ versoes as (
     select
         cnpj_revenda,
         versao,
-        any_value(atributos)    as atributos,
-        min(data_coleta)        as valido_de,
-        max(data_coleta)        as ultima_observacao
+        any_value(atributos) as atributos,
+        min(data_coleta)     as valido_de,
+        max(data_coleta)     as ultima_observacao
     from ilhas
     group by cnpj_revenda, versao
+
+),
+
+com_fim as (
+
+    select
+        cnpj_revenda,
+        versao,
+        atributos,
+        valido_de,
+        ultima_observacao,
+        lead(valido_de) over (partition by cnpj_revenda order by versao) as proximo_inicio
+    from versoes
 
 )
 
@@ -72,15 +85,12 @@ select
     {{ dbt_utils.generate_surrogate_key(['cnpj_revenda', 'versao']) }} as posto_versao_id,
     cnpj_revenda,
     versao,
-    atributos.revenda_nome,
-    atributos.bandeira,
-    atributos.municipio,
-    atributos.uf,
+    struct_extract(atributos, 'revenda_nome')                          as revenda_nome,
+    struct_extract(atributos, 'bandeira')                              as bandeira,
+    struct_extract(atributos, 'municipio')                             as municipio,
+    struct_extract(atributos, 'uf')                                    as uf,
     valido_de,
-    coalesce(
-        lead(valido_de) over (partition by cnpj_revenda order by versao),
-        date '9999-12-31'
-    )                                                       as valido_ate,
+    coalesce(proximo_inicio, date '9999-12-31')                        as valido_ate,
     ultima_observacao,
-    lead(valido_de) over (partition by cnpj_revenda order by versao) is null as versao_atual
-from versoes
+    proximo_inicio is null                                             as versao_atual
+from com_fim
