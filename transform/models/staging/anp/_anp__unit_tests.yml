@@ -1,0 +1,31 @@
+unit_tests:
+  - name: stg_precos_limpa_formato_br_e_remove_artefatos
+    description: >
+      CNPJ sem pontuação, vírgula decimal, data dd/mm/aaaa e unidade padronizada;
+      linha vazia descartada e duplicata idêntica reduzida a uma.
+      Entrada em SQL porque a source é externa (Parquet) e o dbt não consegue inferir os tipos dela.
+    model: stg_anp__precos_revenda
+    given:
+      - input: source('anp', 'precos_revenda')
+        format: sql
+        rows: |
+          with linhas(cnpj, uf, produto, data_coleta, valor, unidade) as (
+              values
+                  (' 03.659.452/0006-82', 'AP', 'GASOLINA', '02/06/2025', '6,02', 'R$ / litro'),
+                  (' 03.659.452/0006-82', 'AP', 'GASOLINA', '02/06/2025', '6,02', 'R$ / litro'),  -- duplicata idêntica
+                  ('1.234.567/0001-00', 'SP', 'GNV', '30/06/2025', '4,99', 'R$ / m³'),
+                  (null, null, null, null, null, null)                                         -- linha vazia
+          )
+          select
+              'N' as regiao_sigla, uf as estado_sigla, 'MUNICIPIO' as municipio, 'POSTO' as revenda,
+              cnpj as cnpj_da_revenda, 'RUA' as nome_da_rua, '1' as numero_rua, null::varchar as complemento,
+              'CENTRO' as bairro, '68909-803' as cep, produto, data_coleta as data_da_coleta,
+              valor as valor_de_venda, null::varchar as valor_de_compra, unidade as unidade_de_medida,
+              'BRANCA' as bandeira, 'https://example.org' as _source_url, '2025-06.csv' as _source_file,
+              timestamptz '2025-07-01 00:00:00+00' as _ingested_at,
+              'gasolina-etanol' as dataset, 2025 as ano, '06' as mes
+          from linhas
+    expect:
+      rows:
+        - {cnpj_revenda: "03659452000682", produto: "GASOLINA", data_coleta: "2025-06-02", valor_venda: 6.020, unidade_medida: "litro", uf: "AP"}
+        - {cnpj_revenda: "01234567000100", produto: "GNV", data_coleta: "2025-06-30", valor_venda: 4.990, unidade_medida: "m3", uf: "SP"}

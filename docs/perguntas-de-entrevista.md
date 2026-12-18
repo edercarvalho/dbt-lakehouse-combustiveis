@@ -111,3 +111,32 @@ Perguntas que um entrevistador provavelmente faria sobre este projeto, com os po
 **7. Snapshot `check` ou `timestamp`?**
 - `timestamp` precisa de uma coluna confiável de atualização na origem; aqui não existe.
 - `check` compara as colunas escolhidas; mais caro, mas correto para este caso.
+
+## Fase 4 — Qualidade e CI
+
+**1. Qual a diferença entre data test e unit test no dbt?**
+- Data test valida o dado produzido (grão, nulos, relacionamentos) depois que o modelo roda.
+- Unit test valida a lógica com entradas fixas e saída esperada, sem depender do dado real. Ex.: a regra de média em conflitos e o gaps-and-islands.
+
+**2. O que é um contrato de modelo e por que usar?**
+- `contract: enforced` obriga o modelo a entregar exatamente as colunas e tipos declarados, com constraints. A falha acontece antes de materializar.
+- Protege consumidores (BI, outras equipes) de mudanças acidentais. Aqui o contrato revelou que o preço saía como `double` e forçou `decimal(10,3)`.
+
+**3. Teste ou constraint: como decidir?**
+- Constraint: invariantes que nunca podem ser violadas e que o banco verifica barato (`not_null`, `primary_key`, `check valor > 0`).
+- Teste: regras em que a falha precisa de diagnóstico ou tolerância (`produto_id` nulo = falta de-para; unicidade com `warn_if`/`error_if`).
+
+**4. Como o seu CI testa dbt sem acesso ao dado real?**
+- Amostra real e pequena versionada no repositório, gerada por script e escolhida para cobrir os casos difíceis.
+- Build rodado duas vezes para exercitar o incremental.
+
+**5. O que é slim CI? Como fez aqui e como seria em produção?**
+- Construir só o que mudou (`state:modified+`), comparando com o manifest da base.
+- Aqui inclui os ancestrais (`+state:modified+`) porque o banco do CI começa vazio. Em produção: `--defer --state` lendo os pais direto do ambiente de produção, sem reconstruí-los.
+
+**6. Freshness da source mede o quê?**
+- Aqui, a idade da coleta mais recente (`loaded_at_field` sobre a data de coleta), e não quando o job rodou. Job verde com dado velho continua sendo problema.
+
+**7. Por que lint de SQL?**
+- Padroniza estilo para revisão de código (diffs menores, leitura previsível) e pega erros simples, como referências ambíguas.
+- Regras desligadas são decisões documentadas, não silêncio.
